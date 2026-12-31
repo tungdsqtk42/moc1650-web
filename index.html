@@ -836,10 +836,15 @@
 
                 <div id="blog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6"></div>
 
-                <div id="blog-load-more-wrap" class="hidden text-center mt-8">
-                    <button type="button" id="blog-load-more-btn" data-i18n="blogLoadMore" class="btn-soft-hover px-6 py-3 rounded-full bg-white border border-espresso/15 text-pine hover:bg-sand font-semibold text-sm shadow-sm cursor-pointer">
-                        Xem thêm bài viết
-                    </button>
+                <div class="flex flex-wrap items-center justify-center gap-3 mt-8">
+                    <div id="blog-load-more-wrap" class="hidden">
+                        <button type="button" id="blog-load-more-btn" data-i18n="blogLoadMore" class="btn-soft-hover px-6 py-3 rounded-full bg-white border border-espresso/15 text-pine hover:bg-sand font-semibold text-sm shadow-sm cursor-pointer">
+                            Xem thêm bài viết
+                        </button>
+                    </div>
+                    <a href="/blog/" class="btn-soft-hover inline-flex items-center gap-2 px-6 py-3 rounded-full bg-pine text-cream hover:bg-roast font-semibold text-sm shadow-sm transition-colors">
+                        Xem tất cả bài viết Blog &rarr;
+                    </a>
                 </div>
             </div>
         </section>
@@ -6590,6 +6595,7 @@
             const idxImg = findHeaderColumnIndex(headers, ['hinhanh', 'image'], ['hinhanh', 'anh'], 4);
             const idxDate = findHeaderColumnIndex(headers, ['ngaydang', 'date'], ['ngaydang', 'ngay'], 5);
             const idxTags = findHeaderColumnIndex(headers, ['tukhoa', 'tags'], ['tukhoa'], 6);
+            const idxSlug = findHeaderColumnIndex(headers, ['machude', 'slug'], ['machude', 'slug'], 7);
 
             const parsed = [];
             for (let r = headerRowIdx + 1; r < rows.length; r++) {
@@ -6601,8 +6607,19 @@
                 const readMinutes = Math.max(2, Math.round(words / 220));
                 const dateInfo = parseArticleDateInfo(row[idxDate]);
 
+                const rawSlug = (idxSlug >= 0 && row[idxSlug] != null) ? String(row[idxSlug]).trim() : '';
+                const slugSource = rawSlug || title;
+                const staticSlug = String(slugSource).trim().toLowerCase()
+                    .replace(/đ/g, 'd')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '')
+                    .slice(0, 80) || 'bai-viet';
+
                 parsed.push({
                     title: title,
+                    slug: staticSlug,
                     category: String(row[idxCat] || '').trim() || 'Kiến thức Cà phê',
                     excerpt: String(row[idxExcerpt] || '').trim() || content.substring(0, 150) + '...',
                     content: content,
@@ -6765,22 +6782,32 @@
             grid.innerHTML = slice.map(function (art, idx) {
                 const fallbackImg = getCategoryFallbackImage(art.category, art.title, blogImgW);
                 const candidates = buildImageCandidates(art.image, fallbackImg, blogImgW);
+                const articleSlug = art.slug || (String(art.title || '').trim().toLowerCase()
+                    .replace(/đ/g, 'd')
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '')
+                    .slice(0, 80) || 'bai-viet');
+                const articleUrl = '/blog/' + encodeURIComponent(articleSlug) + '.html';
 
-                return '<article role="button" tabindex="0" aria-label="' + escapeHtml(art.title) + '" data-art-idx="' + idx + '" data-prefetch-urls="' + escapeHtml(candidates[0] || fallbackImg) + '" class="blog-card reveal-on-scroll card-hover-lift group rounded-3xl bg-white border border-espresso/10 overflow-hidden shadow-sm flex flex-col cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-offset-2">' +
-                    '<div class="aspect-[16/10] bg-sand img-skeleton overflow-hidden">' +
-                        '<img width="' + blogImgW + '" height="' + blogImgH + '" src="' + escapeHtml(candidates[0] || fallbackImg) + '" data-candidates="' + escapeHtml(candidates.join('||')) + '" data-cand-idx="0" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="window.__checkImgLoaded && window.__checkImgLoaded(this)" onerror="window.__handleImgFallback && window.__handleImgFallback(this)" alt="' + escapeHtml(art.title) + '" class="img-smooth w-full h-full object-cover group-hover:scale-105">' +
-                    '</div>' +
-                    '<div class="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">' +
-                        '<div class="space-y-2.5">' +
-                            '<div class="flex items-center justify-between gap-2 text-xs">' +
-                                '<span class="px-2.5 py-1 rounded-full bg-sand text-roast font-semibold truncate">' + escapeHtml(translateBlogCategory(art.category)) + '</span>' +
-                                '<span class="text-mist shrink-0">' + escapeHtml(art.date || '') + '</span>' +
-                            '</div>' +
-                            '<h3 class="font-display text-base sm:text-lg text-pine group-hover:text-roast transition-colors leading-snug">' + escapeHtml(art.title) + '</h3>' +
-                            '<p class="text-sm text-mist line-clamp-3 leading-relaxed">' + escapeHtml(art.excerpt) + '</p>' +
+                return '<article data-art-idx="' + idx + '" data-prefetch-urls="' + escapeHtml(candidates[0] || fallbackImg) + '" class="blog-card reveal-on-scroll card-hover-lift group rounded-3xl bg-white border border-espresso/10 overflow-hidden shadow-sm flex flex-col">' +
+                    '<a href="' + escapeHtml(articleUrl) + '" aria-label="' + escapeHtml(art.title) + '" class="flex flex-col flex-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-pine focus-visible:ring-inset rounded-3xl">' +
+                        '<div class="aspect-[16/10] bg-sand img-skeleton overflow-hidden">' +
+                            '<img width="' + blogImgW + '" height="' + blogImgH + '" src="' + escapeHtml(candidates[0] || fallbackImg) + '" data-candidates="' + escapeHtml(candidates.join('||')) + '" data-cand-idx="0" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="window.__checkImgLoaded && window.__checkImgLoaded(this)" onerror="window.__handleImgFallback && window.__handleImgFallback(this)" alt="' + escapeHtml(art.title) + '" class="img-smooth w-full h-full object-cover group-hover:scale-105">' +
                         '</div>' +
-                        '<div class="text-sm font-semibold text-pine group-hover:text-roast">' + escapeHtml(t('blogReadMore')) + '</div>' +
-                    '</div>' +
+                        '<div class="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">' +
+                            '<div class="space-y-2.5">' +
+                                '<div class="flex items-center justify-between gap-2 text-xs">' +
+                                    '<span class="px-2.5 py-1 rounded-full bg-sand text-roast font-semibold truncate">' + escapeHtml(translateBlogCategory(art.category)) + '</span>' +
+                                    '<span class="text-mist shrink-0">' + escapeHtml(art.date || '') + '</span>' +
+                                '</div>' +
+                                '<h3 class="font-display text-base sm:text-lg text-pine group-hover:text-roast transition-colors leading-snug">' + escapeHtml(art.title) + '</h3>' +
+                                '<p class="text-sm text-mist line-clamp-3 leading-relaxed">' + escapeHtml(art.excerpt) + '</p>' +
+                            '</div>' +
+                            '<div class="text-sm font-semibold text-pine group-hover:text-roast">' + escapeHtml(t('blogReadMore')) + '</div>' +
+                        '</div>' +
+                    '</a>' +
                 '</article>';
             }).join('');
 
@@ -6789,25 +6816,12 @@
             }
 
             grid.querySelectorAll('.blog-card').forEach(function (card) {
-                const idx = parseInt(card.getAttribute('data-art-idx') || '0', 10);
-                const art = slice[idx];
-                if (!art) return;
-
-                card.addEventListener('focus', function () {
-                    revealElementImmediate(card);
-                }, { passive: true });
-
-                card.addEventListener('click', function () {
-                    openArticleModal(art);
-                });
-
-                card.addEventListener('keydown', function (e) {
-                    if (e.target !== card) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openArticleModal(art);
-                    }
-                });
+                const link = card.querySelector('a');
+                if (link) {
+                    link.addEventListener('focus', function () {
+                        revealElementImmediate(card);
+                    }, { passive: true });
+                }
             });
 
             syncLoadedImages(grid);
