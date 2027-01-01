@@ -80,6 +80,12 @@ def parse_date(raw: str):
 def clean_inline_md(text: str) -> str:
     esc = html.escape(text)
     esc = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", esc)
+    # Chuyển link Markdown nội bộ [chữ hiển thị](https://moc1650.com/... hoặc /...) thành thẻ <a> chuẩn SEO
+    esc = re.sub(
+        r"\[([^\]]+)\]\((https://moc1650\.com[^\s)]*|/[^\s)]*)\)",
+        r'<a href="\2" class="text-roast underline underline-offset-2 hover:text-pine">\1</a>',
+        esc,
+    )
     return esc
 
 
